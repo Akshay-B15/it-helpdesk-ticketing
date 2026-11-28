@@ -2,7 +2,7 @@
 <a href="{% url 'create_ticket' %}">Create New Ticket</a>
 <ul>
     {% for ticket in tickets %}
-        <li>{{ ticket.title }}, {{ ticket.get_status_display }}</li>
+        <li><a href="{% url 'ticket_detail' ticket.id %}">{{ ticket.title }}, {{ ticket.get_status_display }}</a></li>
     {% empty %}
         <li>No tickets found.</li>
     {% endfor %}

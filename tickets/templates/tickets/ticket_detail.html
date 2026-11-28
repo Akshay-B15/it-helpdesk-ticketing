@@ -1,0 +1,10 @@
+<h1> {{ ticket.title }} </h1>
+
+<p> Status: {{ ticket.get_status_display }} </p>
+<p> Description: {{ ticket.description|linebreaksbr}} </p>
+<p> Created at: {{ ticket.created_at }} </p>
+<p> Priority: {{ ticket.get_priority_display }} </p>
+{% if ticket.resolution_notes %}
+    <p> Resolution notes: {{ ticket.resolution_notes|linebreaksbr }} </p>
+{% endif %}
+<a href="{% url 'my_tickets' %}">Back to My Tickets</a>

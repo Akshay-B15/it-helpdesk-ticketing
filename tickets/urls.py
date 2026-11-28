@@ -4,4 +4,5 @@ from . import views
 urlpatterns = [
     path('', views.my_tickets, name='my_tickets'),
     path('create/', views.create_ticket, name='create_ticket'),
+    path('<int:ticket_id>/', views.ticket_detail, name='ticket_detail')
 ]

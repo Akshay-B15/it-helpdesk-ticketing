@@ -1,6 +1,7 @@
-from django.shortcuts import render, redirect
+from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from .forms import TicketForm
+from .models import Ticket
 # Create your views here.
 
 
@@ -22,3 +23,9 @@ def create_ticket(request):
     else:
         form = TicketForm()
     return render(request, 'tickets/create_ticket.html', {'form': form})
+
+
+@login_required
+def ticket_detail(request, ticket_id):
+    ticket = get_object_or_404(Ticket, id=ticket_id, created_by=request.user)
+    return render(request, 'tickets/ticket_detail.html', {'ticket': ticket})
