@@ -1,0 +1,7 @@
+<h1>New Ticket</h1>
+<form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Create Ticket</button>
+    <a href="{% url 'my_tickets' %}">Back to My Tickets</a>
+</form>
