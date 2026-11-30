@@ -52,3 +52,43 @@ Enforces Employee, Agent, and Admin permission matrix. This is the most importan
   - **Implementation:** The system shall enforce role based permissions, ticket ownership or assignment restrictions and valid status change rules on the server side before processing it or saving any changes to the ticket. Unauthorized actions and incorrect changes shall be rejected. Interface controls shall be displayed only to permitted users.
   - **Verification:** Attempt unauthorized actions through direct POST requests including an employee attempting to close an Open ticket directly and an agent attempting to close a ticket without an employee approval. Confirm that the server rejects both requests and that the ticket status remains unchanged. Verify that valid role-authorized changes are accepted.
   - **Status:** Planned - 0%
+
+
+## Session Management
+Session management is the process of securely keeping a user's authenticated session from login to logout. It protects against session hijacking and unauthorized access through controls such as secure cookies, session timeouts and proper session termination.
+
+### SR-07: Secure Session Cookies
+  - **Category:** Session Management
+  - **Requirement:** The system shall protect session cookies against theft and misuse by setting up the HttpOnly, Secure and SameSite cookie attributes appropriately.
+  - **Threat addressed:** Session hijacking through stolen session cookies. Attackers may exploit cross-site scripting (XSS) to access cookies, intercept cookies transmitted over unencrypted HTTP connections or exploit cross-site requests to misuse authenticated sessions.
+  - **Implementation:** Configure Django's SESSION_COOKIE_HTTPONLY, SESSION_COOKIE_SECURE and SESSION_COOKIE_SAMESITE settings. Apply the proper security attributes to the CSRF cookie using CSRF_COOKIE_SECURE as well. HttpOnly and SameSite use Django's secure defaults while Secure will be enabled for HTTPS deployment. During local HTTP development Secure will remain disabled with the setting controlled through an environment specific configuration.
+  - **Verification:** Use browser Developer Tools (F12) and navigate to Storage → Cookies. Inspect the sessionid and csrftoken cookies to verify their HttpOnly, Secure, and SameSite attributes. Run python manage.py check --deploy before and after configuring the production cookie security settings. Compare the deployment warnings particularly those relating to secure session and CSRF cookies.
+  - **Status:** Partially implemented - 50%
+
+### SR-08: Session Lifetime and Termination
+  - **Category:** Session Management
+  - **Requirement:** The system shall enforce the session to expire after 30 minutes of inactivity, securely terminate sessions upon logout and generate a new session ID after successful authentication. The 30 minute idle timeout is within OWASP's recommended range for low risk applications.
+  - **Threat addressed:** Sessions left active on shared or unattended computers may allow unauthorized access. Long lived stolen sessions can enable session hijacking while a failure to rotate session IDs during authentication may expose the application to session fixation attacks.
+  - **Implementation:** Set Django's SESSION_COOKIE_AGE to 1800 seconds and SESSION_SAVE_EVERY_REQUEST is set to true so that the expiry is refreshed on each request which turns it into an idle timeout instead of a fixed one. Use Django's built-in logout functionality to invalidate the server side session and use Django's built in function to assign a new session ID automatically after the login to prevent session fixation.
+  - **Verification:** Inspect the session expiry date in browser storage before and after changing the session timeout. Compare the session ID before and after login to verify session rotation. Log out and attempt to access a protected ticket page using the previous session to confirm that access is denied.
+  - **Status:** Partially implemented - 65%
+
+
+## Data Validation and Injection
+Data validation ensures that all user input is checked for correctness, format and length before being processed or stored by the application. Injection protection prevents malicious input from changing the database queries or application behaviour helping to protect against attacks like SQL injection, mass assignment and cross site scripting.
+
+### SR-09: Input Validation and Mass-Assignment Protection
+  - **Category:** Data Validation and Injection
+  - **Requirement:** The system shall check all user provided input and restrict submitted fields to authorized attributes to prevent incomplete data and unauthorized change of ticket information.
+  - **Threat addressed:** Incomplete, empty or a big input may cause unexpected application behaviour or compromise data integrity. Mass assignment attacks may allow users to submit extra fields such as status or created_by to change ticket properties they are not meant to change.
+  - **Implementation:**  The system uses Django ModelForms to check submitted ticket data and accepts only the allowed title and description fields. The ticket creation view assigns created_by using the authenticated user instead of accepting it from the submitted form. The ticket model defines a maximum title length and fixed choices for status and priority. A maximum description length will be introduced to stop very large submissions.
+  - **Verification:** Submit a ticket with an empty title and confirm that validation rejects it. Create a valid ticket and verify that the server assigns the correct creator and default values that is Open status and Medium priority. Attempt to submit unauthorized fields such as status and created_by and confirm that they cannot override server controlled values. Test an excessively long description after implementing its length restriction.
+  - **Status:** Partially implemented - 75%
+
+### SR-10: Injection Prevention (XSS and SQL Injection)
+  - **Category:** Data Validation and Injection
+  - **Requirement:** The system shall prevent cross-site scripting (XSS) and SQL injection by safely handling user input and ensuring that submitted data cannot execute unauthorized scripts or manipulate database queries.
+  - **Threat addressed:** Stored XSS through ticket fields may allow attackers to inject malicious scripts that execute when other users view ticket information. SQL injection through user input may allow attackers to manipulate database queries to access, modify or delete unauthorized information.
+  - **Implementation:** The system uses Django's built in template auto escaping to safely display user submitted content preventing malicious HTML and JavaScript from executing in the browser. The Django Object Relational Mapper (ORM) handles database operations using parameterized queries reducing the risk of SQL injection. User submitted content is not rendered using the unsafe |safe template filter and raw SQL queries are avoided.
+  - **Verification:** An XSS payload was submitted through a ticket field and successfully displayed as escaped text rather than executing as JavaScript. The escaped content was also confirmed in the page source and Django Admin. SQL injection verification is planned by submitting a payload such as ' OR '1'='1 in the ticket title and confirming that it is stored and displayed as ordinary text without causing database errors or manipulating queries.
+  - **Status:** Partially implemented - 85%

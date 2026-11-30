@@ -29,3 +29,15 @@ def create_ticket(request):
 def ticket_detail(request, ticket_id):
     ticket = get_object_or_404(Ticket, id=ticket_id, created_by=request.user)
     return render(request, 'tickets/ticket_detail.html', {'ticket': ticket})
+
+@login_required
+def edit_ticket(request, ticket_id):
+    ticket = get_object_or_404(Ticket, id=ticket_id, created_by=request.user, status='open')
+    if request.method == 'POST':
+        form = TicketForm(request.POST, instance=ticket)
+        if form.is_valid():
+            form.save()
+            return redirect('ticket_detail', ticket_id=ticket.id)
+    else:
+        form = TicketForm(instance=ticket)
+    return render(request, 'tickets/edit_ticket.html', {'form': form, 'ticket': ticket})

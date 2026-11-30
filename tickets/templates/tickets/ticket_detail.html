@@ -8,3 +8,6 @@
     <p> Resolution notes: {{ ticket.resolution_notes|linebreaksbr }} </p>
 {% endif %}
 <a href="{% url 'my_tickets' %}">Back to My Tickets</a>
+{% if ticket.status == 'open' %}
+    <a href="{% url 'edit_ticket' ticket.id %}">Edit Ticket</a>
+{% endif %}
