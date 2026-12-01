@@ -129,5 +129,5 @@ MAILERS = {
     },
 }
 
-LOGIN_REDIRECT_URL = 'my_tickets'
+LOGIN_REDIRECT_URL = 'home'
 LOGOUT_REDIRECT_URL = 'login'

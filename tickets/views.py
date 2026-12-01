@@ -69,6 +69,7 @@ def approve_ticket(request, ticket_id):
     ticket.save()
     return redirect('ticket_detail', ticket_id=ticket.id)
 
+
 @login_required
 @user_passes_test(is_employee)
 @require_http_methods(["POST"])
@@ -78,11 +79,13 @@ def reopen_ticket(request, ticket_id):
     ticket.save()
     return redirect('ticket_detail', ticket_id=ticket.id)
 
+
 @login_required
 @user_passes_test(is_agent)
 def assigned_tickets(request):
     tickets = request.user.assigned_tickets.all()
     return render(request, 'tickets/assigned_tickets.html', {'tickets': tickets})
+
 
 @login_required
 @user_passes_test(is_agent)
@@ -97,6 +100,7 @@ def agent_ticket(request, ticket_id):
         form = ResolutionNotesForm(instance=ticket)
     return render(request, 'tickets/agent_ticket.html', {'ticket': ticket, 'form': form})
 
+
 @login_required
 @user_passes_test(is_agent)
 @require_http_methods(["POST"])
@@ -106,6 +110,7 @@ def start_ticket(request, ticket_id):
     ticket.save()
     return redirect('agent_ticket', ticket_id=ticket.id)
 
+
 @login_required
 @user_passes_test(is_agent)
 @require_http_methods(["POST"])
@@ -114,3 +119,14 @@ def resolve_ticket(request, ticket_id):
     ticket.status = 'resolved'
     ticket.save()
     return redirect('agent_ticket', ticket_id=ticket.id)
+
+
+@login_required
+def home(request):
+    if request.user.groups.filter(name='Employee').exists():
+        return redirect('my_tickets')
+    elif request.user.groups.filter(name='Agent').exists():
+        return redirect('assigned_tickets')
+    elif request.user.is_staff:
+        return redirect('admin:index')
+    raise PermissionDenied
