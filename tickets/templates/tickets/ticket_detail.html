@@ -11,3 +11,13 @@
 {% if ticket.status == 'open' %}
     <a href="{% url 'edit_ticket' ticket.id %}">Edit Ticket</a>
 {% endif %}
+{% if ticket.status == 'resolved' %}
+    <form method="post" action="{% url 'approve_ticket' ticket.id %}">
+        {% csrf_token %}
+        <button type="submit">Approve Ticket</button>
+    </form>
+    <form method="post" action="{% url 'reopen_ticket' ticket.id %}">
+        {% csrf_token %}
+        <button type="submit">Reopen Ticket</button>
+    </form>
+{% endif %}

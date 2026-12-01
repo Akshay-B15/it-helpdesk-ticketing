@@ -2,6 +2,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from .forms import TicketForm
 from .models import Ticket
+from django.views.decorators.http import require_http_methods
 # Create your views here.
 
 
@@ -41,3 +42,19 @@ def edit_ticket(request, ticket_id):
     else:
         form = TicketForm(instance=ticket)
     return render(request, 'tickets/edit_ticket.html', {'form': form, 'ticket': ticket})
+
+@login_required
+@require_http_methods(["POST"])
+def approve_ticket(request, ticket_id):
+    ticket = get_object_or_404(Ticket, id=ticket_id, created_by=request.user, status='resolved')
+    ticket.status = 'closed'
+    ticket.save()
+    return redirect('ticket_detail', ticket_id=ticket.id)
+
+@login_required
+@require_http_methods(["POST"])
+def reopen_ticket(request, ticket_id):
+    ticket = get_object_or_404(Ticket, id=ticket_id, created_by=request.user, status='resolved')
+    ticket.status = 'open'
+    ticket.save()
+    return redirect('ticket_detail', ticket_id=ticket.id)
