@@ -1,11 +1,14 @@
 from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required, user_passes_test
 from .forms import TicketForm
 from .models import Ticket
 from django.views.decorators.http import require_http_methods
+from django.core.exceptions import PermissionDenied
 # Create your views here.
 
 
+def is_agent(user):
+    return user.groups.filter(name='Agents').exists()
 @login_required
 def my_tickets(request):
     tickets = request.user.created_tickets.all()  
@@ -58,3 +61,15 @@ def reopen_ticket(request, ticket_id):
     ticket.status = 'open'
     ticket.save()
     return redirect('ticket_detail', ticket_id=ticket.id)
+
+def is_agent(user):
+    if user.groups.filter(name='Agent').exists():
+        return True
+    raise PermissionDenied
+
+
+@login_required
+@user_passes_test(is_agent)
+def assigned_tickets(request):
+    tickets = request.user.assigned_tickets.all()
+    return render(request, 'tickets/assigned_tickets.html', {'tickets': tickets})

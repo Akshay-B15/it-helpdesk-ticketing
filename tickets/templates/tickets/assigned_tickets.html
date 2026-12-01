@@ -1,0 +1,13 @@
+<h1>Assigned Tickets</h1>
+<ul>
+    {% for ticket in tickets %}
+        <li>{{ ticket.title }}, {{ ticket.get_status_display }}</li>
+    {% empty %}
+        <li>No assigned tickets found.</li>
+    {% endfor %}
+</ul>
+
+<form method="post" action="{% url 'logout' %}">
+    {% csrf_token %}
+    <button type="submit">Logout</button>
+</form>
