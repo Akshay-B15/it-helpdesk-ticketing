@@ -4,16 +4,28 @@ from .forms import ResolutionNotesForm, TicketForm
 from .models import Ticket
 from django.views.decorators.http import require_http_methods
 from django.core.exceptions import PermissionDenied
-# Create your views here.
+
+
+def is_agent(user):
+    if user.groups.filter(name='Agent').exists():
+        return True
+    raise PermissionDenied
+
+def is_employee(user):
+    if user.groups.filter(name='Employee').exists():
+        return True
+    raise PermissionDenied
 
 
 @login_required
+@user_passes_test(is_employee)
 def my_tickets(request):
     tickets = request.user.created_tickets.all()  
     return render(request, 'tickets/my_tickets.html', {'tickets': tickets})
 
 
 @login_required
+@user_passes_test(is_employee)
 def create_ticket(request):
     if request.method == 'POST':
         form = TicketForm(request.POST)
@@ -28,11 +40,14 @@ def create_ticket(request):
 
 
 @login_required
+@user_passes_test(is_employee)
 def ticket_detail(request, ticket_id):
     ticket = get_object_or_404(Ticket, id=ticket_id, created_by=request.user)
     return render(request, 'tickets/ticket_detail.html', {'ticket': ticket})
 
+
 @login_required
+@user_passes_test(is_employee)
 def edit_ticket(request, ticket_id):
     ticket = get_object_or_404(Ticket, id=ticket_id, created_by=request.user, status='open')
     if request.method == 'POST':
@@ -44,7 +59,9 @@ def edit_ticket(request, ticket_id):
         form = TicketForm(instance=ticket)
     return render(request, 'tickets/edit_ticket.html', {'form': form, 'ticket': ticket})
 
+
 @login_required
+@user_passes_test(is_employee)
 @require_http_methods(["POST"])
 def approve_ticket(request, ticket_id):
     ticket = get_object_or_404(Ticket, id=ticket_id, created_by=request.user, status='resolved')
@@ -53,18 +70,13 @@ def approve_ticket(request, ticket_id):
     return redirect('ticket_detail', ticket_id=ticket.id)
 
 @login_required
+@user_passes_test(is_employee)
 @require_http_methods(["POST"])
 def reopen_ticket(request, ticket_id):
     ticket = get_object_or_404(Ticket, id=ticket_id, created_by=request.user, status='resolved')
     ticket.status = 'open'
     ticket.save()
     return redirect('ticket_detail', ticket_id=ticket.id)
-
-def is_agent(user):
-    if user.groups.filter(name='Agent').exists():
-        return True
-    raise PermissionDenied
-
 
 @login_required
 @user_passes_test(is_agent)
