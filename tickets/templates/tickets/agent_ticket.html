@@ -1,0 +1,29 @@
+<h1> {{ ticket.title }} </h1>
+
+<p> Status: {{ ticket.get_status_display }} </p>
+<p> Description: {{ ticket.description|linebreaksbr}} </p>
+<p> Created at: {{ ticket.created_at }} </p>
+<p> Priority: {{ ticket.get_priority_display }} </p>
+<p> Created by: {{ ticket.created_by }} </p>
+
+{% if ticket.resolution_notes %}
+    <p> Resolution notes: {{ ticket.resolution_notes|linebreaksbr }} </p>
+{% endif %}
+
+{% if ticket.status == 'open' %}
+    <form method="post" action="{% url 'start_ticket' ticket.id %}">
+        {% csrf_token %}
+        <button type="submit">Start Ticket</button>
+    </form>
+{% elif ticket.status == 'in_progress' %}
+    <form method="post" action="{% url 'agent_ticket' ticket.id %}">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit">Save Notes</button>
+    </form>
+    <form method="post" action="{% url 'resolve_ticket' ticket.id %}">
+        {% csrf_token %}
+        <button type="submit">Resolve Ticket</button>
+    </form>
+{% endif %}
+<a href="{% url 'assigned_tickets' %}">Back to Assigned Tickets</a>

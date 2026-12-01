@@ -1,14 +1,12 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required, user_passes_test
-from .forms import TicketForm
+from .forms import ResolutionNotesForm, TicketForm
 from .models import Ticket
 from django.views.decorators.http import require_http_methods
 from django.core.exceptions import PermissionDenied
 # Create your views here.
 
 
-def is_agent(user):
-    return user.groups.filter(name='Agents').exists()
 @login_required
 def my_tickets(request):
     tickets = request.user.created_tickets.all()  
@@ -73,3 +71,34 @@ def is_agent(user):
 def assigned_tickets(request):
     tickets = request.user.assigned_tickets.all()
     return render(request, 'tickets/assigned_tickets.html', {'tickets': tickets})
+
+@login_required
+@user_passes_test(is_agent)
+def agent_ticket(request, ticket_id):
+    ticket = get_object_or_404(Ticket, id=ticket_id, assigned_to=request.user)
+    if request.method == 'POST':
+        form = ResolutionNotesForm(request.POST, instance=ticket)
+        if form.is_valid() and ticket.status == 'in_progress':
+            form.save()
+        return redirect('agent_ticket', ticket_id=ticket.id)
+    else:
+        form = ResolutionNotesForm(instance=ticket)
+    return render(request, 'tickets/agent_ticket.html', {'ticket': ticket, 'form': form})
+
+@login_required
+@user_passes_test(is_agent)
+@require_http_methods(["POST"])
+def start_ticket(request, ticket_id):
+    ticket = get_object_or_404(Ticket, id=ticket_id, assigned_to=request.user, status='open')
+    ticket.status = 'in_progress'
+    ticket.save()
+    return redirect('agent_ticket', ticket_id=ticket.id)
+
+@login_required
+@user_passes_test(is_agent)
+@require_http_methods(["POST"])
+def resolve_ticket(request, ticket_id):
+    ticket = get_object_or_404(Ticket, id=ticket_id, assigned_to=request.user, status='in_progress')
+    ticket.status = 'resolved'
+    ticket.save()
+    return redirect('agent_ticket', ticket_id=ticket.id)
