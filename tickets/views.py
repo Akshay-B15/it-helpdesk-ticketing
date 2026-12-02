@@ -6,6 +6,10 @@ from django.views.decorators.http import require_http_methods
 from django.core.exceptions import PermissionDenied
 
 
+import logging
+audit_logger = logging.getLogger('audit')
+
+
 def is_agent(user):
     if user.groups.filter(name='Agent').exists():
         return True
@@ -33,6 +37,7 @@ def create_ticket(request):
             ticket = form.save(commit=False)
             ticket.created_by = request.user
             ticket.save()
+            audit_logger.info("Ticket created: %s by %s", ticket.id, request.user.username)
             return redirect('my_tickets')
     else:
         form = TicketForm()
@@ -54,6 +59,7 @@ def edit_ticket(request, ticket_id):
         form = TicketForm(request.POST, instance=ticket)
         if form.is_valid():
             form.save()
+            audit_logger.info("Ticket edited: %s by %s", ticket.id, request.user.username)
             return redirect('ticket_detail', ticket_id=ticket.id)
     else:
         form = TicketForm(instance=ticket)
@@ -67,6 +73,7 @@ def approve_ticket(request, ticket_id):
     ticket = get_object_or_404(Ticket, id=ticket_id, created_by=request.user, status='resolved')
     ticket.status = 'closed'
     ticket.save()
+    audit_logger.info("Ticket approved: %s by %s", ticket.id, request.user.username)
     return redirect('ticket_detail', ticket_id=ticket.id)
 
 
@@ -77,6 +84,7 @@ def reopen_ticket(request, ticket_id):
     ticket = get_object_or_404(Ticket, id=ticket_id, created_by=request.user, status='resolved')
     ticket.status = 'open'
     ticket.save()
+    audit_logger.info("Ticket reopened: %s by %s", ticket.id, request.user.username)
     return redirect('ticket_detail', ticket_id=ticket.id)
 
 
@@ -95,6 +103,7 @@ def agent_ticket(request, ticket_id):
         form = ResolutionNotesForm(request.POST, instance=ticket)
         if form.is_valid() and ticket.status == 'in_progress':
             form.save()
+            audit_logger.info("Resolution notes added for ticket: %s by %s", ticket.id, request.user.username)
         return redirect('agent_ticket', ticket_id=ticket.id)
     else:
         form = ResolutionNotesForm(instance=ticket)
@@ -108,6 +117,7 @@ def start_ticket(request, ticket_id):
     ticket = get_object_or_404(Ticket, id=ticket_id, assigned_to=request.user, status='open')
     ticket.status = 'in_progress'
     ticket.save()
+    audit_logger.info("Ticket started: %s by %s", ticket.id, request.user.username)
     return redirect('agent_ticket', ticket_id=ticket.id)
 
 
@@ -118,6 +128,7 @@ def resolve_ticket(request, ticket_id):
     ticket = get_object_or_404(Ticket, id=ticket_id, assigned_to=request.user, status='in_progress')
     ticket.status = 'resolved'
     ticket.save()
+    audit_logger.info("Ticket resolved: %s by %s", ticket.id, request.user.username)
     return redirect('agent_ticket', ticket_id=ticket.id)
 
 
