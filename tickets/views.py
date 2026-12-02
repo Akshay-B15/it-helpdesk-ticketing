@@ -4,6 +4,7 @@ from .forms import ResolutionNotesForm, TicketForm
 from .models import Ticket
 from django.views.decorators.http import require_http_methods
 from django.core.exceptions import PermissionDenied
+from django.contrib import messages
 
 
 import logging
@@ -126,6 +127,9 @@ def start_ticket(request, ticket_id):
 @require_http_methods(["POST"])
 def resolve_ticket(request, ticket_id):
     ticket = get_object_or_404(Ticket, id=ticket_id, assigned_to=request.user, status='in_progress')
+    if not ticket.resolution_notes.strip():
+        messages.error(request, "Cannot resolve ticket without resolution notes.")
+        return redirect('agent_ticket', ticket_id=ticket.id) 
     ticket.status = 'resolved'
     ticket.save()
     audit_logger.info("Ticket resolved: %s by %s", ticket.id, request.user.username)

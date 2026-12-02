@@ -1,5 +1,9 @@
 <h1> {{ ticket.title }} </h1>
 
+{% for message in messages %}
+    <p>{{ message }}</p>
+{% endfor %}
+
 <p> Status: {{ ticket.get_status_display }} </p>
 <p> Description: {{ ticket.description|linebreaksbr}} </p>
 <p> Created at: {{ ticket.created_at }} </p>
@@ -21,9 +25,11 @@
         {{ form.as_p }}
         <button type="submit">Save Notes</button>
     </form>
-    <form method="post" action="{% url 'resolve_ticket' ticket.id %}">
-        {% csrf_token %}
-        <button type="submit">Resolve Ticket</button>
-    </form>
+    {% if ticket.resolution_notes %}
+        <form method="post" action="{% url 'resolve_ticket' ticket.id %}">
+            {% csrf_token %}
+            <button type="submit">Resolve Ticket</button>
+        </form>
+    {% endif %}
 {% endif %}
 <a href="{% url 'assigned_tickets' %}">Back to Assigned Tickets</a>
