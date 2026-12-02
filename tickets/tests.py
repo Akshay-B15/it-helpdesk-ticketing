@@ -21,7 +21,12 @@ class TicketViewsTestCase(TestCase):
         self.agent = User.objects.create_user(username='agent', password='StrongPassword123!')
         self.agent.groups.add(agent_group)
 
-        self.employee_1_ticket = Ticket.objects.create(title='Employee 1 Ticket', description='Description for employee 1 ticket', created_by=self.employee_1)
+        self.employee_1_ticket = Ticket.objects.create(
+            title='Employee 1 Ticket',
+            description='Description for employee 1 ticket',
+            created_by=self.employee_1, assigned_to=self.agent,
+            status='in_progress',
+        )
 
     def test_logged_out_user_redirected_to_login(self):
         response = self.client.get(reverse('my_tickets'))
@@ -32,3 +37,19 @@ class TicketViewsTestCase(TestCase):
         self.client.force_login(self.employee_2)
         response = self.client.get(reverse('ticket_detail', args=[self.employee_1_ticket.id]))
         self.assertEqual(response.status_code, 404)
+
+    def test_employee_cannot_access_agent_pages(self):
+        self.client.force_login(self.employee_1)
+        response = self.client.get(reverse('assigned_tickets'))
+        self.assertEqual(response.status_code, 403)
+
+    def test_approve_rejects_get_requests(self):
+        self.client.force_login(self.employee_1)
+        response = self.client.get(reverse('approve_ticket', args=[self.employee_1_ticket.id]))
+        self.assertEqual(response.status_code, 405)
+
+    def test_agent_cannot_resolve_ticket_without_resolution_notes(self):
+        self.client.force_login(self.agent)
+        self.client.post(reverse('resolve_ticket', args=[self.employee_1_ticket.id]))
+        self.employee_1_ticket.refresh_from_db()
+        self.assertEqual(self.employee_1_ticket.status, 'in_progress')
