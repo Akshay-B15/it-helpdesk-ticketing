@@ -53,3 +53,41 @@ class TicketViewsTestCase(TestCase):
         self.client.post(reverse('resolve_ticket', args=[self.employee_1_ticket.id]))
         self.employee_1_ticket.refresh_from_db()
         self.assertEqual(self.employee_1_ticket.status, 'in_progress')
+
+    def test_script_in_a_title_is_shown_escaped(self):
+        self.client.force_login(self.employee_1)
+        Ticket.objects.create(title='<script>alert(1)</script>', created_by=self.employee_1, description='Test description')
+        response = self.client.get(reverse('my_tickets'))
+        self.assertNotContains(response, '<script>alert(1)</script>')
+        self.assertContains(response, '&lt;script&gt;alert(1)&lt;/script&gt;')
+
+    def test_extra_fields_are_ignored(self):
+        self.client.force_login(self.employee_1)
+        self.client.post(reverse('create_ticket'), {
+            'title': 'Mass Assignment Test Ticket',
+            'description': 'Test description',
+            'created_by': self.employee_2.id,
+            'status': 'closed',
+            'priority': 'high',
+        })
+        ticket = Ticket.objects.get(title='Mass Assignment Test Ticket')
+        self.assertEqual(ticket.created_by, self.employee_1)
+        self.assertEqual(ticket.status, 'open')
+        self.assertEqual(ticket.priority, 'medium')
+
+    def test_one_agent_cannot_access_another_agent_pages(self):
+        User = get_user_model()
+        agent_2 = User.objects.create_user(username='agent2', password='StrongPassword123!')
+        agent_2.groups.add(Group.objects.get(name='Agent'))
+        ticket_2 = Ticket.objects.create(
+            title='Agent 2 Ticket',
+            description='Description for agent 2 ticket',
+            created_by=self.employee_1, 
+            assigned_to=agent_2, 
+            status='in_progress',
+        )
+
+        self.client.force_login(self.agent)
+        response = self.client.get(reverse('agent_ticket', args=[ticket_2.id]))
+        self.assertEqual(response.status_code, 404)
+        
