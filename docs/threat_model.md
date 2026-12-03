@@ -71,3 +71,62 @@ Even though Employees and Agents are both authenticated users, their responsibil
 Authentication alone does not make a user trustworthy. Even an authenticated user may try to access restricted resources or perform actions outside their assigned role. For this reason, authorisation checks must be enforced on the server side rather than relying on restrictions within the user interface.
 
 The entry points listed above represent the intended access for each trust level. Access to an entry point does not necessarily mean that every operation within it is allowed.
+
+
+## 5. Data flow diagram
+
+The Data Flow Diagram represents how data moves through the IT Helpdesk Ticketing System from the user's browser to the application and its data stores. It helps to identify where sensitive information is processed, where it is stored and where it crosses trust boundaries. These elements will later be used to identify potential threats using the STRIDE methodology.
+
+### 5.1 DFD elements
+
+| ID | Element | Type | Description |
+|---|---|---|---|
+| E1 | Anonymous Visitor / External Attacker | External entity | An unauthenticated user who can access public entry points and attempt authentication (TL1). |
+| E2 | Employee | External entity | Creates and manages their own support tickets (TL2). |
+| E3 | Agent | External entity | Handles assigned tickets and provides resolutions (TL3). |
+| E4 | Administrator | External entity | Manages tickets, assignments, priorities and user accounts (TL4). |
+| E5 | Superuser | External entity | Has unrestricted Django administrative permissions (TL5). |
+| P1 | Authentication and Session Management | Process | Handles login, logout, session management and brute-force protection. |
+| P2 | Role-Based Routing | Process | Identifies the user's role and redirects them to the appropriate section of the application. |
+| P3 | Employee Ticket Handling | Process | Handles ticket creation, viewing, editing, closure approval and reopening. |
+| P4 | Agent Ticket Handling | Process | Handles assigned tickets, resolution notes and permitted status changes. |
+| P5 | Django Administration | Process | Handles ticket administration, user accounts, groups and permissions. |
+| P6 | Audit Logging | Process | Records ticket activities and user actions for accountability and investigation. |
+| DS1 | SQLite Database | Data store | Stores user accounts, password hashes, tickets, roles, permissions, session records and failed login records. |
+| DS2 | Audit Log (audit.log) | Data store | Stores recorded ticket activities, user actions and timestamps. |
+| DS3 | Environment Variables and Configuration | Data store | Holds the Django secret key, security settings and application configuration. |
+| TB1 | Browser and Web Application | Trust boundary | Separates external users from the Django application. Incoming requests must be treated as untrusted. |
+| TB2 | Web Application and Data Stores | Trust boundary | Separates application processes from stored data and configuration. Users should not have direct access to these resources. |
+| TB3 | Privileged Administration | Trust boundary | Separates administrative functionality from standard application operations and requires additional permission checks. |
+
+Note: Developers and system operators (TL6) have host-level access to the source code, database file, audit logs and application configuration. They are not represented as external entities in this DFD because their activities take place outside the application's normal request flow and external entities in a DFD interact with processes rather than directly with data stores. The risk of bypassing application-level security controls is addressed in the Trust Levels section and will be discussed further as a limitation of the system.
+
+### 5.2 Data flows
+
+| ID | From | To | Data | Crosses boundary? |
+|---|---|---|---|---|
+| F1 | E1–E5 | P1 | Username, password, session cookies and authentication requests. | Yes - TB1 |
+| F2 | P1 | E1–E5 | Authentication results, session cookies, lockout and logout responses. | Yes - TB1 |
+| F3 | P1 | DS1 | Authentication queries, session updates and failed login records. | Yes - TB2 |
+| F4 | DS1 | P1 | User records, password hashes, session records and lockout information. | Yes - TB2 |
+| F5 | E1–E5 | P2 | Navigation requests and session cookies. | Yes - TB1 |
+| F6 | P2 | E1–E5 | Role-based redirects and access denial responses. | Yes - TB1 |
+| F7 | E2 | P3 | Ticket IDs, titles, descriptions and ticket action requests. | Yes - TB1 |
+| F8 | P3 | E2 | Ticket information, validation errors and operation results. | Yes - TB1 |
+| F9 | P3 | DS1 | Ticket queries, new tickets and ticket updates. | Yes - TB2 |
+| F10 | DS1 | P3 | Ticket records belonging to the authenticated employee. | Yes - TB2 |
+| F11 | E3 | P4 | Ticket IDs, resolution notes and status change requests. | Yes - TB1 |
+| F12 | P4 | E3 | Assigned ticket information, validation errors and operation results. | Yes - TB1 |
+| F13 | P4 | DS1 | Assigned ticket queries, resolution notes and status updates. | Yes - TB2 |
+| F14 | DS1 | P4 | Ticket records assigned to the authenticated agent. | Yes - TB2 |
+| F15 | E4–E5 | P5 | Administrative requests, ticket assignments, priorities, user details and permission changes. | Yes - TB1, TB3 |
+| F16 | P5 | E4–E5 | Administrative records and operation results. | Yes - TB1, TB3 |
+| F17 | P5 | DS1 | Administrative queries and authorised changes to tickets, users and permissions. | Yes - TB2, TB3 |
+| F18 | DS1 | P5 | Ticket records, user accounts, groups and permissions. | Yes - TB2, TB3 |
+| F19 | P3, P4 | P6 | Ticket activity details, ticket IDs and usernames for audit logging. | No |
+| F20 | P6 | DS2 | Audit log entries containing recorded activities and timestamps. | Yes - TB2 |
+| F21 | DS3 | P1–P6 | Application configuration, security settings and required secrets. | Yes - TB2 |
+| F22 | P2 | DS1 | User, session and role information queries. | Yes - TB2 |
+| F23 | DS1 | P2 | User, session and role information. | Yes - TB2 |
+
+Note: The application maintains two separate audit trails: Employee and Agent ticket activities are recorded in audit.log (DS2) through P6 while administrative additions, modifications and deletions performed through Django Admin are recorded using Django's built-in LogEntry model in the SQLite database (DS1) through F17.
