@@ -130,3 +130,43 @@ Note: Developers and system operators (TL6) have host-level access to the source
 | F23 | DS1 | P2 | User, session and role information. | Yes - TB2 |
 
 Note: The application maintains two separate audit trails: Employee and Agent ticket activities are recorded in audit.log (DS2) through P6 while administrative additions, modifications and deletions performed through Django Admin are recorded using Django's built-in LogEntry model in the SQLite database (DS1) through F17.
+
+
+## 6. STRIDE threat analysis
+
+The STRIDE methodology is used to identify potential security threats within the IT Helpdesk Ticketing System based on the entry points, assets, data flows and trust boundaries identified in the previous sections. Each threat is examined to understand how it could occur, what impact it could have on the application and which security controls could help mitigate it. This approach also helps establish a clear link between the identified threats and the application's security requirements.
+
+### 6.1 Risk rating
+
+Risk is calculated as Likelihood × Impact, with both factors rated as Low (1), Medium (2) or High (3). This approach was chosen over DREAD because it provides a simpler and more consistent risk assessment method appropriate to the size and scope of the application.
+
+| Likelihood ↓ / Impact → | Low | Medium | High |
+|---|---|---|---|
+| **High** | Medium(3) | High(6) | High(9) |
+| **Medium** | Low(2) | Medium(4) | High(6) |
+| **Low** | Low(1) | Low(2) | Medium(3) |
+
+Risk thresholds: Scores of 1–2 are classified as Low, 3–4 as Medium and 6–9 as High.
+
+Likelihood criteria: High (3) indicates threats that are easily attempted through accessible application endpoints, Medium (2) indicates threats that require authentication or specific conditions and Low (1) indicates threats that require privileged access, specialised knowledge or significant prerequisites.
+
+Impact criteria: High (3) indicates significant damage to the entire application, sensitive data or multiple users, Medium (2) indicates limited compromise of ticket information or disruption to individual users and Low (1) indicates minor inconvenience or disruption without significant loss of confidentiality, integrity or availability.
+
+### 6.2 Threat analysis
+
+The threats identified using the STRIDE methodology are categorised and assessed based on the previously defined risk rating criteria. Each threat is mapped to the relevant DFD elements, security requirements and mitigation controls, with supporting evidence from the application's implementation and security testing.
+
+The Risk column represents the inherent risk before mitigation, while the Status column indicates how the identified threat has been addressed through security controls.
+
+#### 6.2.1 Spoofing(S)
+
+Spoofing occurs when an attacker impersonates a legitimate user to gain unauthorised access to the application or its protected resources.
+
+| Threat ID | Element / Flow | Threat | Mitigation | Evidence | Risk | Status |
+|---|---|---|---|---|---|---|
+| S1 | E1, P1, F1, TB1 | An attacker attempts to impersonate legitimate users, including privileged accounts, through brute-force or password guessing attacks. | Password strength validation (SR-02) and username-and-IP-based lockout after five failed attempts for 30 minutes (SR-03). | AUTH_PASSWORD_VALIDATORS and AXES_* settings in settings.py. Manual tests: Screenshots 02, 15, 16, 34. | High (3 × 3 = 9) | Mitigated |
+| S2 | P1, DS1, F4 | An attacker obtains stored password hashes and attempts to crack them to recover credentials and log in as legitimate users, including privileged accounts. | Salted PBKDF2-SHA256 password hashing and password strength validation (SR-02). These controls increase the difficulty of offline password cracking but do not prevent it entirely. | Django password hashing and AUTH_PASSWORD_VALIDATORS. Manual tests: Screenshots 33, 34. | Medium (1 × 3 = 3) | Partially mitigated |
+| S3 | P1, P2, F1, F2, F5, TB1 | An attacker steals or reuses a valid session cookie to impersonate an authenticated user, potentially gaining privileged access. | HttpOnly, SameSite and HTTPS-dependent Secure cookie attributes (SR-07), session rotation, inactivity timeout and session invalidation upon logout (SR-08). Django template auto-escaping reduces the risk of XSS-based session compromise (SR-10). | SESSION_COOKIE_SECURE, SESSION_COOKIE_AGE and SESSION_SAVE_EVERY_REQUEST in settings.py. Screenshots 17 and 18 for session expiry and timeout; 19 and 21 for deployment checks. Session rotation and invalidation rely on Django's built-in authentication behaviour. | High (2 × 3 = 6) | Mitigated(HTTPS deployment) |
+
+
+
