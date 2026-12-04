@@ -158,7 +158,7 @@ The threats identified using the STRIDE methodology are categorised and assessed
 
 The Risk column represents the inherent risk before mitigation, while the Status column indicates how the identified threat has been addressed through security controls.
 
-#### 6.2.1 Spoofing(S)
+#### 6.2.1 Spoofing (S)
 
 Spoofing occurs when an attacker impersonates a legitimate user to gain unauthorised access to the application or its protected resources.
 
@@ -168,5 +168,14 @@ Spoofing occurs when an attacker impersonates a legitimate user to gain unauthor
 | S2 | P1, DS1, F4 | An attacker obtains stored password hashes and attempts to crack them to recover credentials and log in as legitimate users, including privileged accounts. | Salted PBKDF2-SHA256 password hashing and password strength validation (SR-02). These controls increase the difficulty of offline password cracking but do not prevent it entirely. | Django password hashing and AUTH_PASSWORD_VALIDATORS. Manual tests: Screenshots 33, 34. | Medium (1 × 3 = 3) | Partially mitigated |
 | S3 | P1, P2, F1, F2, F5, TB1 | An attacker steals or reuses a valid session cookie to impersonate an authenticated user, potentially gaining privileged access. | HttpOnly, SameSite and HTTPS-dependent Secure cookie attributes (SR-07), session rotation, inactivity timeout and session invalidation upon logout (SR-08). Django template auto-escaping reduces the risk of XSS-based session compromise (SR-10). | SESSION_COOKIE_SECURE, SESSION_COOKIE_AGE and SESSION_SAVE_EVERY_REQUEST in settings.py. Screenshots 17 and 18 for session expiry and timeout; 19 and 21 for deployment checks. Session rotation and invalidation rely on Django's built-in authentication behaviour. | High (2 × 3 = 6) | Mitigated(HTTPS deployment) |
 
+#### 6.2.2 Tampering (T)
 
+Tampering involves the unauthorised modification of application data, submitted requests or stored records, compromising the integrity of the ticketing system.
+
+| Threat ID | Element / Flow | Threat | Mitigation | Evidence | Risk | Status |
+|---|---|---|---|---|---|---|
+| T1 | E2, P3, F7, F9, DS1, TB1, E3, P4, F11 | An employee or agent modifies submitted form data by including unauthorised fields such as created_by, status or priority to manipulate ticket ownership or properties. | Django ModelForms restrict accepted fields to authorised attributes. Ticket ownership is assigned server-side using the authenticated user (SR-09). | TicketForm in forms.py and create_ticket() in views.py. Manual tests: Screenshots 30a, 30b, 30c. Automated test: test_extra_fields_are_ignored. Screenshot 32. | High (3 × 2 = 6) | Mitigated |
+| T2 | E2, E3, P3, P4, F7, F9, F11, F13, DS1, TB1 | An authenticated employee or agent manipulates requests to bypass the ticket workflow, perform unauthorised status changes or resolve tickets without resolution notes. | Server-side role, ownership, assignment and status validation. State-changing workflow actions require POST requests, and resolution requires non-empty resolution notes (SR-06). | views.py. Manual tests: Screenshots 07, 08, 26a, 26b. Automated tests: test_approve_rejects_get_requests and test_agent_cannot_resolve_ticket_without_resolution_notes. Screenshot 32. | High (3 × 2 = 6) | Mitigated |
+| T3 | E1, E2, E3, P1, P3, P4, F1, F7, F11, DS1, TB1, TB2 | An attacker submits malicious SQL input to manipulate database queries and potentially modify or delete ticket records or user account information across the application. | Django ORM uses parameterised queries to separate user input from SQL instructions. Integer URL converters reject non-numeric ticket identifiers (SR-10). | ORM queries in views.py and integer URL converters. Manual tests: Screenshots 31a, 31b (debug_off), 31c. | High (2 × 3 = 6) | Mitigated |
+| T4 | E2, P3, F7, F9, DS1, TB1 | An authenticated employee manipulates the ticket ID in the edit endpoint to modify another employee's ticket title or description through an IDOR vulnerability. | The edit_ticket() view restricts database lookups to tickets owned by the authenticated employee and tickets with Open status. Unauthorised requests return HTTP 404 (SR-04, SR-06). | edit_ticket() in views.py, specifically the created_by=request.user and status='open' lookup conditions. Supporting IDOR test: test_employee_cannot_view_other_employee_ticket. Screenshot 32. | High (3 × 2 = 6) | Mitigated |
 
