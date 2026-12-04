@@ -5,7 +5,7 @@ To protect the system against unauthorized access, password attacks, credential 
   - **Category:** Authentication
   - **Requirement:** The system shall require user authentication in order to access all ticket pages
   - **Threat addressed:** Unauthorized access - where an unauthenticated user attempting to access tickets pages directly through URL to view ticket information without logging in
-  - **Implementation:** Django's built in authentication system is used with @login_required applied to the ticket views. Unauthenticated users are redirected to the login page before they access the protected ticket functionality. A POST with a CSRF token and generic error message that does not reveal whether the user name exits to prevent user enumeration
+  - **Implementation:** Django's built in authentication system is used with @login_required applied to the ticket views. Unauthenticated users are redirected to the login page before they access the protected ticket functionality. A POST with a CSRF token and generic error message that does not reveal whether the user name exists to prevent user enumeration
   - **Verification:** When someone tries to access My Tickets, Create ticket and Ticket Detail page when logged out, the system redirects the user to login page. Once logged in with valid credentials, the user is be able to access the allowed ticket pages. Tried to login with incorrect credentials which displayed a generic error.
   - **Status:** Implemented, 100%
 
@@ -14,16 +14,16 @@ To protect the system against unauthorized access, password attacks, credential 
   - **Requirement:** The system shall securely store user passwords using a one-way password hashing algorithm and implement password strength requirements.
   - **Threat addressed:** Weak passwords are vulnerable to guessing or brute force attacks. If the database is compromised, plaintext or poorly protected passwords will be compromised which allows attackers to access user accounts.
   - **Implementation:** Django's built in authentication system is used to hash passwords using PBKDF2 with SHA-256, with iteration count of 1500000 and a unique salt for each password instead of storing them in plaintext. Django's configured password validators will force the users to set passwords with minimum length, prevent common passwords, reject password that contains only numbers and check similarities to user's attributes.
-  - **Verification:** Using the admin portal, verified that passwords are stored in hashes insted of plaintext in database. When attempted to create a user with weak password it rejected it. Created a user with strong passwords.
+  - **Verification:** Using the admin portal, verified that passwords are stored in hashes instead of plaintext in database. When attempted to create a user with weak password it rejected it. Created a user with strong passwords.
   - **Status:** Implemented, 100%
 
 ### SR-03: Brute Force Protection
   - **Category:** Authentication
   - **Requirement:** The system shall limit repeated unsuccessful login attempts where if the credentials are entered incorrectly 5 times there will be a cool off period of 30 minutes to prevent brute force attacks against user accounts. The lockout will be on the username + IP, so that the attacker does not lockout the real user.
   - **Threat addressed:** Attackers may repeatedly attempt to login using different passwords until they find the correct credentials potentially gaining unauthorized access to user accounts.
-  - **Implementation:** implement login attempt limits using django-axes which is a django compatible protection functionality. The system will track login attempts and temporarily stop further attempts after a set number of attempts
-  - **Verification:** Attempt to login using incorrect credentials repeatedly. Confirm if the system stops further login attempts after the configured limit of incorrect attempts. Confirm that a legitimate user is able to login normally without being restricted. Verify that the restriction resets or expires according to the set policy.
-  - **Status:** Planned - 0%
+  - **Implementation:** implemented login attempt limits using django-axes which is a django compatible protection functionality. The system tracked login attempts and temporarily stoped further attempts after 5 attempts with cool off period of 30 minutes and it resets on successful login.
+  - **Verification:** Attempted to login using incorrect credentials repeatedly. Confirmed if the system stops further login attempts after the configured limit of incorrect attempts. Confirmed that a legitimate user is able to login normally without being restricted. Verified that the restriction resets or expires according to the set policy.
+  - **Status:** Implemented - 100%
 
 
 ## Authorization
@@ -41,17 +41,17 @@ Enforces Employee, Agent, and Admin permission matrix. This is the most importan
   - **Category:** Authorization
   - **Requirement:** The system shall restrict agents to viewing only tickets assigned to them and prevent access to tickets assigned to other agents.
   - **Threat addressed:** Insecure Direct Object Reference (IDOR). An agent may manipulate a ticket ID in the URL to access another agent's ticket which can potentially expose sensitive ticket information, employee details and resolution notes.
-  - **Implementation:** The ticket detail view shall verify that the authenticated agent is assigned to the requested ticket before granting the access. Ticket retrieval shall be restricted to tickets assigned to the logged in agent ensuring that agents cannot access tickets assigned to other agents by changing the ticket ID in the URL.
-  - **Verification:** Attempt to access a ticket assigned to Agent B while authenticated as Agent A. Confirm that the request returns HTTP 404. Attempt to access a non-existent ticket and confirm that it returns the same HTTP 404 response. Verify that Agent A can successfully access a ticket assigned to Agent A.
-  - **Status:** planned - 0%
+  - **Implementation:** The ticket detail view verifies that the authenticated agent is assigned to the requested ticket before granting the access. Ticket retrieval is restricted to tickets assigned to the logged in agent ensuring that agents cannot access tickets assigned to other agents by changing the ticket ID in the URL.
+  - **Verification:** Attempted to access a ticket assigned to Agent B while authenticated as Agent A. Confirmed that the request returns HTTP 404. Attempted to access a non-existent ticket and confirm that it returns the same HTTP 404 response. Verified that Agent A can successfully access a ticket assigned to Agent A.
+  - **Status:** Implemented - 100%
 
 ### SR-06: Role and Status Based Actions
   - **Category:** Authorization
   - **Requirement:** The system shall allow ticket actions and status changes only to authorized roles and when the ticket is in a valid status according to the defined workflow.
   - **Threat addressed:** An unauthorized user may perform actions outside their assigned role or change ticket status to bypass the set workflow. For example an employee may attempt to force a ticket directly to Closed without it being Resolved or an agent may attempt to close a ticket themselves. Attackers may also submit forged POST requests directly to application endpoints to perform unauthorized actions even when the corresponding buttons are hidden in the interface.
-  - **Implementation:** The system shall enforce role based permissions, ticket ownership or assignment restrictions and valid status change rules on the server side before processing it or saving any changes to the ticket. Unauthorized actions and incorrect changes shall be rejected. Interface controls shall be displayed only to permitted users.
-  - **Verification:** Attempt unauthorized actions through direct POST requests including an employee attempting to close an Open ticket directly and an agent attempting to close a ticket without an employee approval. Confirm that the server rejects both requests and that the ticket status remains unchanged. Verify that valid role-authorized changes are accepted.
-  - **Status:** Planned - 0%
+  - **Implementation:** The system enforced role based permissions, ticket ownership or assignment restrictions and valid status change rules on the server side before processing it or saving any changes to the ticket. Unauthorized actions and incorrect changes is rejected. Interface controls is displayed only to permitted users.
+  - **Verification:** Attempted unauthorized actions through direct POST requests including an employee attempting to close an Open ticket directly and an agent attempting to close a ticket without an employee approval. Confirmed that the server rejects both requests and that the ticket status remains unchanged. Verified that valid role-authorized changes are accepted.
+  - **Status:** Implemented - 100%
 
 
 ## Session Management
@@ -61,17 +61,17 @@ Session management is the process of securely keeping a user's authenticated ses
   - **Category:** Session Management
   - **Requirement:** The system shall protect session cookies against theft and misuse by setting up the HttpOnly, Secure and SameSite cookie attributes appropriately.
   - **Threat addressed:** Session hijacking through stolen session cookies. Attackers may exploit cross-site scripting (XSS) to access cookies, intercept cookies transmitted over unencrypted HTTP connections or exploit cross-site requests to misuse authenticated sessions.
-  - **Implementation:** Configure Django's SESSION_COOKIE_HTTPONLY, SESSION_COOKIE_SECURE and SESSION_COOKIE_SAMESITE settings. Apply the proper security attributes to the CSRF cookie using CSRF_COOKIE_SECURE as well. HttpOnly and SameSite use Django's secure defaults while Secure will be enabled for HTTPS deployment. During local HTTP development Secure will remain disabled with the setting controlled through an environment specific configuration.
-  - **Verification:** Use browser Developer Tools (F12) and navigate to Storage → Cookies. Inspect the sessionid and csrftoken cookies to verify their HttpOnly, Secure, and SameSite attributes. Run python manage.py check --deploy before and after configuring the production cookie security settings. Compare the deployment warnings particularly those relating to secure session and CSRF cookies.
-  - **Status:** Partially implemented - 50%
+  - **Implementation:** Configured Django's SESSION_COOKIE_HTTPONLY, SESSION_COOKIE_SECURE and SESSION_COOKIE_SAMESITE settings. Applied the proper security attributes to the CSRF cookie using CSRF_COOKIE_SECURE as well. HttpOnly and SameSite used Django's secure defaults while Secure was enabled for HTTPS deployment. During local HTTP development Secure remained disabled with the setting controlled through an environment specific configuration.
+  - **Verification:** Used browser Developer Tools (F12) and navigate to Storage → Cookies. Inspected the sessionid and csrftoken cookies to verify their HttpOnly, Secure, and SameSite attributes. Ran python manage.py check --deploy before and after configuring the production cookie security settings. Compared the deployment warnings particularly those relating to secure session and CSRF cookies. The secure flag applies only in HTTPS deployment (DJANGO_HTTPS=True) and local HTTP testing runs without it which is by design
+  - **Status:** Implemented - 100%
 
 ### SR-08: Session Lifetime and Termination
   - **Category:** Session Management
   - **Requirement:** The system shall enforce the session to expire after 30 minutes of inactivity, securely terminate sessions upon logout and generate a new session ID after successful authentication. The 30 minute idle timeout is within OWASP's recommended range for low risk applications.
   - **Threat addressed:** Sessions left active on shared or unattended computers may allow unauthorized access. Long lived stolen sessions can enable session hijacking while a failure to rotate session IDs during authentication may expose the application to session fixation attacks.
-  - **Implementation:** Set Django's SESSION_COOKIE_AGE to 1800 seconds and SESSION_SAVE_EVERY_REQUEST is set to true so that the expiry is refreshed on each request which turns it into an idle timeout instead of a fixed one. Use Django's built-in logout functionality to invalidate the server side session and use Django's built in function to assign a new session ID automatically after the login to prevent session fixation.
-  - **Verification:** Inspect the session expiry date in browser storage before and after changing the session timeout. Compare the session ID before and after login to verify session rotation. Log out and attempt to access a protected ticket page using the previous session to confirm that access is denied.
-  - **Status:** Partially implemented - 65%
+  - **Implementation:** Set Django's SESSION_COOKIE_AGE to 1800 seconds and SESSION_SAVE_EVERY_REQUEST was set to true so that the expiry is refreshed on each request which turns it into an idle timeout instead of a fixed one. Used Django's built-in logout functionality to invalidate the server side session and use Django's built in function to assign a new session ID automatically after the login to prevent session fixation.
+  - **Verification:** Inspected the session expiry date in browser storage before and after changing the session timeout. Compared the session ID before and after login to verify session rotation. Logged out and attempted to access a protected ticket page using the previous session to confirm that access is denied.
+  - **Status:** Implemented - 100%
 
 
 ## Data Validation and Injection
@@ -81,14 +81,14 @@ Data validation ensures that all user input is checked for correctness, format a
   - **Category:** Data Validation and Injection
   - **Requirement:** The system shall check all user provided input and restrict submitted fields to authorized attributes to prevent incomplete data and unauthorized change of ticket information.
   - **Threat addressed:** Incomplete, empty or a big input may cause unexpected application behaviour or compromise data integrity. Mass assignment attacks may allow users to submit extra fields such as status or created_by to change ticket properties they are not meant to change.
-  - **Implementation:**  The system uses Django ModelForms to check submitted ticket data and accepts only the allowed title and description fields. The ticket creation view assigns created_by using the authenticated user instead of accepting it from the submitted form. The ticket model defines a maximum title length and fixed choices for status and priority. A maximum description length will be introduced to stop very large submissions.
-  - **Verification:** Submit a ticket with an empty title and confirm that validation rejects it. Create a valid ticket and verify that the server assigns the correct creator and default values that is Open status and Medium priority. Attempt to submit unauthorized fields such as status and created_by and confirm that they cannot override server controlled values. Test an excessively long description after implementing its length restriction.
-  - **Status:** Partially implemented - 75%
+  - **Implementation:**  The system used Django ModelForms to check submitted ticket data and accepts only the allowed title and description fields. The ticket creation view assigned created_by using the authenticated user instead of accepting it from the submitted form. The ticket model defines a maximum title length and fixed choices for status and priority. A maximum description length was introduced to stop very large submissions.
+  - **Verification:** Submitted a ticket with an empty title and confirm that validation rejects it. Created a valid ticket and verify that the server assigns the correct creator and default values that is Open status and Medium priority. Attempted to submit unauthorized fields such as status and created_by and confirm that they cannot override server controlled values. Tested an excessively long description after implementing its length restriction to 2000 characters.
+  - **Status:** Implemented - 100%
 
 ### SR-10: Injection Prevention (XSS and SQL Injection)
   - **Category:** Data Validation and Injection
   - **Requirement:** The system shall prevent cross-site scripting (XSS) and SQL injection by safely handling user input and ensuring that submitted data cannot execute unauthorized scripts or manipulate database queries.
   - **Threat addressed:** Stored XSS through ticket fields may allow attackers to inject malicious scripts that execute when other users view ticket information. SQL injection through user input may allow attackers to manipulate database queries to access, modify or delete unauthorized information.
   - **Implementation:** The system uses Django's built in template auto escaping to safely display user submitted content preventing malicious HTML and JavaScript from executing in the browser. The Django Object Relational Mapper (ORM) handles database operations using parameterized queries reducing the risk of SQL injection. User submitted content is not rendered using the unsafe |safe template filter and raw SQL queries are avoided.
-  - **Verification:** An XSS payload was submitted through a ticket field and successfully displayed as escaped text rather than executing as JavaScript. The escaped content was also confirmed in the page source and Django Admin. SQL injection verification is planned by submitting a payload such as ' OR '1'='1 in the ticket title and confirming that it is stored and displayed as ordinary text without causing database errors or manipulating queries.
-  - **Status:** Partially implemented - 85%
+  - **Verification:** An XSS payload was submitted through a ticket field and successfully displayed as escaped text rather than executing as JavaScript. The escaped content was also confirmed in the page source and Django Admin. SQL injection verification was done by submitting a payload such as ' OR '1'='1 in the ticket title and confirming that it is stored and displayed as ordinary text without causing database errors or manipulating queries.
+  - **Status:** Implemented - 100%
