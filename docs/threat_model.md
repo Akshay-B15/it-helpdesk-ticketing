@@ -224,3 +224,52 @@ Elevation of privilege occurs when a user gains permissions or performs actions 
 | E3 | E4, P5, F15, F17, DS1, TB3 | An administrator with user modification permissions abuses these permissions to grant themselves or another account superuser privileges, additional group memberships or elevated permissions. | The risk is accepted within the current project scope because exploitation requires an existing administrative account with user modification permissions. Future improvements include restricting user management permissions and implementing a custom UserAdmin that prevents non-superusers from granting elevated privileges. | Django Admin permission configuration. Screenshots 05 and 06 demonstrate the administrative permissions and privilege escalation risk. No dedicated SR currently addresses this limitation. | Medium (1 × 3 = 3) | Accepted |
 | E4 | E2, P3, P4, P5, F7, F8, F12, F16, DS1, TB1 | An employee stores a malicious script within a ticket field that executes when an agent or administrator views the ticket, potentially allowing actions to be performed using the victim's privileges. | Django template auto-escaping prevents user-submitted HTML and JavaScript from being interpreted as executable content. Unsafe template filters such as safe are avoided (SR-10). | Automated test: test_script_in_a_title_is_shown_escaped. Screenshot 32. Manual XSS verification documented under SR-10. | High (3 × 3 = 9) | Mitigated |
 | E5 | E4, P5, F15, TB1, TB3 | A malicious external website causes an authenticated administrator's browser to submit unauthorised requests, potentially modifying tickets or user permissions using the administrator's active session. | Django's CsrfViewMiddleware validates CSRF tokens on protected requests. POST forms include CSRF tokens, while SameSite cookie attributes provide additional protection against cross-site requests (SR-01, SR-07). | CsrfViewMiddleware in settings.py, Django's built-in CSRF protection and csrfmiddlewaretoken visible in Screenshots 30a and 30c. | High (2 × 3 = 6) | Mitigated |
+
+
+## 7. Abuse cases
+
+Abuse cases describe scenarios in which an attacker or malicious user intentionally misuses the application's functionality to compromise its confidentiality, integrity or availability. Each abuse case is mapped to the relevant STRIDE threats identified in Section 6, demonstrating how these threats could be exploited within the ticketing system.
+
+### AC-01: Brute-Force Authentication Attack
+
+| Field | Detail |
+|---|---|
+| Misuser | Anonymous attacker (E1 – TL1) |
+| Goal | Obtain unauthorised access to a legitimate user's account. |
+| Attack steps | 1. Access the login page. 2. Submit repeated password guesses against a target username. 3. Continue submitting password guesses in an attempt to discover the correct password and gain unauthorised access. |
+| Related threats | S1, D1, D2 |
+| Countermeasures | Django password validators, secure password hashing and django-axes lockout after five failed authentication attempts per username and IP combination (SR-02, SR-03). |
+| Outcome | Repeated failed authentication attempts from the same username and IP combination trigger a 30-minute lockout, preventing further authentication attempts during this period (Screenshots 15 and 16). Distributed authentication attacks remain a residual risk. |
+
+### AC-02: Unauthorised Access to Another Employee's Ticket
+
+| Field | Detail |
+|---|---|
+| Misuser | Malicious employee (E2 – TL2) |
+| Goal | Access or modify confidential ticket information belonging to another employee. |
+| Attack steps | 1. Authenticate using a valid employee account. 2. Access an existing ticket. 3. Modify the ticket ID in the URL to reference another employee's ticket. 4. Attempt to view or edit the ticket. |
+| Related threats | I1, T4 |
+| Countermeasures | Server-side ownership verification using get_object_or_404() restricts ticket retrieval and modification to tickets created by the authenticated employee. Editing additionally requires the ticket to be in the Open status (SR-04, SR-06). |
+| Outcome | Manual testing demonstrated that accessing another employee's ticket (ID 4) and a non-existent ticket (ID 9999) returned the same HTTP 404 response, preventing unauthorised access without disclosing ticket existence (Screenshot 20). The automated test test_employee_cannot_view_other_employee_ticket provides additional verification (Screenshot 32). Unauthorised editing is prevented by the same ownership restriction in edit_ticket(); however, direct testing of the edit endpoint has not been performed. |
+
+### AC-03: Ticket Resolution Workflow Bypass
+
+| Field | Detail |
+|---|---|
+| Misuser | Dishonest agent (E3 – TL3) |
+| Goal | Mark an assigned ticket as Resolved without providing resolution notes or close it without employee approval. |
+| Attack steps | 1. Authenticate using a valid agent account. 2. Access an assigned ticket that is In Progress. 3. Attempt to resolve the ticket without providing resolution notes through a direct POST request. 4. Attempt to access the employee's closure approval endpoint. |
+| Related threats | T2, E1 |
+| Countermeasures | Server-side role verification, assignment checks, status validation and mandatory non-empty resolution notes before resolution (SR-05, SR-06). The approve_ticket() view uses the is_employee() role check to restrict closure approval to authorised employees. |
+| Outcome | The interface prevents resolution without notes, and direct POST requests attempting to bypass this restriction are rejected by the server (Screenshots 26a and 26b). The automated test test_agent_cannot_resolve_ticket_without_resolution_notes confirms that the ticket remains In Progress (Screenshot 32). Manual testing demonstrated that an agent accessing an employee-specific page receives an HTTP 403 response (Screenshot 14). The closure approval endpoint uses the same server-side role verification mechanism, although this specific endpoint has not been directly tested against an agent account. |
+
+### AC-04: Administrative Privilege Escalation
+
+| Field | Detail |
+|---|---|
+| Misuser | Rogue administrator (E4 – TL4) |
+| Goal | Obtain superuser privileges and unrestricted administrative access. |
+| Attack steps | 1. Authenticate using an administrator account with user modification permissions. 2. Access Django Admin's user management functionality. 3. Modify account privileges to obtain superuser status. 4. Attempt to access functionality reserved for superusers. |
+| Related threats | E3, R2 |
+| Countermeasures | Existing authentication and administrative permission checks restrict access to user management. However, dedicated restrictions preventing administrators with user modification permissions from granting elevated privileges have not been implemented. Django Admin's built-in LogEntry mechanism provides accountability by recording administrative changes (SR-11). |
+| Outcome | Testing demonstrated that an administrator with user modification permissions could escalate account privileges (Screenshots 05 and 06). Although privilege escalation is not prevented, the administrative change would be recorded through Django Admin's LogEntry mechanism, supporting subsequent detection and investigation (R2, Screenshot 35). The risk is accepted as a known limitation within the current project scope. Future improvements include restricting user management permissions and implementing a custom UserAdmin to prevent unauthorised privilege escalation. |
